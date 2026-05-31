@@ -47,10 +47,9 @@ public class VoiceXpService
                     }
 
                     ITextChannel? channel = null;
-                    if (!string.IsNullOrWhiteSpace(voiceChannelSetting) &&
-                        ulong.TryParse(voiceChannelSetting, out var channelId))
+                    if (!string.IsNullOrWhiteSpace(voiceChannelSetting))
                     {
-                        channel = guild.GetTextChannel(channelId);
+                        channel = TryGetTextChannel(guild, voiceChannelSetting);
                     }
                     channel ??= guild.SystemChannel ?? (ITextChannel?)guild.TextChannels.FirstOrDefault();
 
@@ -66,8 +65,33 @@ public class VoiceXpService
                             .Replace("{user}", user.Mention, StringComparison.OrdinalIgnoreCase)
                             .Replace("{level}", result.NewLevel.ToString(), StringComparison.OrdinalIgnoreCase));
                     }
+
+                    // Apply role rewards for leveling parity
+                    var reward = (await _db.GetRoleRewardsAsync(guild.Id.ToString())).FirstOrDefault(rr => rr.Level == result.NewLevel);
+                    if (reward != null && ulong.TryParse(reward.RoleId, out var roleId))
+                    {
+                        var role = guild.GetRole(roleId);
+                        if (role != null && !user.Roles.Any(existingRole => existingRole.Id == role.Id))
+                        {
+                            await user.AddRoleAsync(role);
+                        }
+                    }
                 }
             }
         }
+    }
+
+    private static SocketTextChannel? TryGetTextChannel(SocketGuild guild, string? channelIdOrName)
+    {
+        if (string.IsNullOrWhiteSpace(channelIdOrName)) return null;
+        
+        var input = channelIdOrName.Trim();
+        if (ulong.TryParse(input, out var channelId))
+        {
+            return guild.GetTextChannel(channelId);
+        }
+
+        return guild.TextChannels.FirstOrDefault(channel =>
+            string.Equals(channel.Name, input, StringComparison.OrdinalIgnoreCase));
     }
 }
