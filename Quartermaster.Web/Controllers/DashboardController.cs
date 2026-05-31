@@ -4,6 +4,7 @@ using Microsoft.AspNetCore.Mvc;
 using Quartermaster.Core.Data;
 using Quartermaster.Web.Services;
 using Microsoft.Extensions.Configuration;
+using Quartermaster.Core.Models;
 
 namespace Quartermaster.Web.Controllers;
 
@@ -164,6 +165,72 @@ public class DashboardController : Controller
         ViewBag.Roles = await _discordApi.GetGuildRolesAsync(guildId, _botToken);
         ViewBag.Guild = guild;
         return View(reactionRoles);
+    }
+
+    [HttpGet("server/{guildId}/leaderboard")]
+    public async Task<IActionResult> Leaderboard(string guildId)
+    {
+        var (guild, _) = await GetValidatedGuild(guildId);
+        if (guild == null) return Forbid();
+        var leaderboard = await _db.GetLeaderboardAsync(guildId, 25);
+        ViewBag.Guild = guild;
+        return View(leaderboard);
+    }
+
+    [HttpGet("server/{guildId}/commands")]
+    public async Task<IActionResult> Commands(string guildId)
+    {
+        var (guild, _) = await GetValidatedGuild(guildId);
+        if (guild == null) return Forbid();
+        var commands = await _db.GetCustomCommandsAsync(guildId);
+        ViewBag.Guild = guild;
+        return View(commands);
+    }
+
+    [HttpGet("server/{guildId}/embed")]
+    public async Task<IActionResult> Embed(string guildId)
+    {
+        var (guild, _) = await GetValidatedGuild(guildId);
+        if (guild == null) return Forbid();
+        ViewBag.Channels = (await _discordApi.GetGuildChannelsAsync(guildId, _botToken)).Where(c => c.Type == 0);
+        ViewBag.Guild = guild;
+        return View();
+    }
+
+    [HttpGet("server/{guildId}/starboard")]
+    public async Task<IActionResult> Starboard(string guildId)
+    {
+        var (guild, _) = await GetValidatedGuild(guildId);
+        if (guild == null) return Forbid();
+        var settings = await _db.GetStarboardSettingsAsync(guildId) ?? new StarboardSetting { GuildId = guildId };
+        ViewBag.Guild = guild;
+        ViewBag.Channels = (await _discordApi.GetGuildChannelsAsync(guildId, _botToken)).Where(c => c.Type == 0);
+        return View(settings);
+    }
+
+    [HttpGet("server/{guildId}/giveaways")]
+    public async Task<IActionResult> Giveaways(string guildId, [FromServices] IConfiguration config)
+    {
+        var (guild, _) = await GetValidatedGuild(guildId);
+        if (guild == null) return Forbid();
+        var active = await _db.GetActiveGiveawaysAsync();
+        ViewBag.ActiveGiveaways = active.Where(g => g.GuildId == guildId).ToList();
+        
+        var dbPath = config["Bot:DatabasePath"] ?? "bot.db";
+        if (!System.IO.Path.IsPathRooted(dbPath))
+        {
+            dbPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppContext.BaseDirectory, dbPath));
+        }
+        
+        using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath}");
+        var ended = await Dapper.SqlMapper.QueryAsync<Giveaway>(conn, 
+            "SELECT * FROM giveaways WHERE guild_id = @guildId AND ended = 1 ORDER BY end_time DESC LIMIT 25", 
+            new { guildId });
+        ViewBag.EndedGiveaways = ended.ToList();
+        
+        ViewBag.Guild = guild;
+        ViewBag.Channels = (await _discordApi.GetGuildChannelsAsync(guildId, _botToken)).Where(c => c.Type == 0);
+        return View();
     }
 
     [HttpGet("server/{guildId}/welcome")]

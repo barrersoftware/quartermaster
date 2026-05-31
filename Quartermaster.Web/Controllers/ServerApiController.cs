@@ -338,6 +338,46 @@ public class ServerApiController : ControllerBase
         return Ok(new { success = true });
     }
 
+    [HttpPost("starboard")]
+    public async Task<IActionResult> UpdateStarboard(string guildId, [FromBody] StarboardSetting model)
+    {
+        try
+        {
+            model.GuildId = guildId;
+            await _db.UpdateStarboardSettingsAsync(model);
+            return Ok(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
+
+    [HttpPost("giveaways/{messageId}/end")]
+    public async Task<IActionResult> EndGiveawayEarly(string guildId, string messageId, [FromServices] IConfiguration config)
+    {
+        try
+        {
+            var dbPath = config["Bot:DatabasePath"] ?? "bot.db";
+            if (!System.IO.Path.IsPathRooted(dbPath))
+            {
+                dbPath = System.IO.Path.GetFullPath(System.IO.Path.Combine(System.AppContext.BaseDirectory, dbPath));
+            }
+            
+            using var conn = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={dbPath}");
+            var now = DateTimeOffset.UtcNow.ToUnixTimeSeconds();
+            await Dapper.SqlMapper.ExecuteAsync(conn, 
+                "UPDATE giveaways SET end_time = @now WHERE guild_id = @guildId AND message_id = @messageId AND ended = 0", 
+                new { now, guildId, messageId });
+                
+            return Ok(new { success = true });
+        }
+        catch (Exception ex)
+        {
+            return StatusCode(500, new { success = false, error = ex.Message });
+        }
+    }
+
     [HttpPost("embed/send")]
     public IActionResult SendEmbed(string guildId, [FromBody] EmbedSendModel model)
     {

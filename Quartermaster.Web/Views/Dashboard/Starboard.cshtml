@@ -1,0 +1,84 @@
+@model Quartermaster.Core.Models.StarboardSetting
+@{
+    var guild = ViewBag.Guild as Quartermaster.Web.Services.DiscordGuild;
+    var channels = ViewBag.Channels as IEnumerable<Quartermaster.Web.Services.DiscordChannel> ?? new List<Quartermaster.Web.Services.DiscordChannel>();
+    ViewData["Title"] = "Starboard - " + guild?.Name;
+}
+
+<div class="dashboard-container">
+    <div class="container">
+        <div class="breadcrumb">
+            <a asp-action="Index">Dashboard</a> /
+            <a href="/dashboard/server/@guild?.Id">@guild?.Name</a> /
+            <span>Starboard Settings</span>
+        </div>
+
+        <h1>⭐ Starboard Settings</h1>
+        <p>Highlight the best posts in your community automatically by reacting with stars!</p>
+
+        <form id="starboardForm">
+            <div class="settings-section">
+                <h2>Starboard Configuration</h2>
+
+                <div class="form-group">
+                    <label>Starboard Channel</label>
+                    <select name="channelId" class="input-select">
+                        <option value="">Disabled</option>
+                        @foreach (var channel in channels)
+                        {
+                            var isSelected = Model.ChannelId == channel.Id;
+                            <option value="@channel.Id" selected="@isSelected">#@channel.Name</option>
+                        }
+                    </select>
+                    <small>The channel where highlighted starboard messages will be posted.</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Reaction Emoji</label>
+                    <input type="text" name="emoji" value="@(Model.Emoji ?? "⭐")" class="input-field" placeholder="⭐" required>
+                    <small>The emoji members use to vote for starred messages (Default: ⭐).</small>
+                </div>
+
+                <div class="form-group">
+                    <label>Reaction Threshold</label>
+                    <input type="number" name="threshold" value="@(Model.Threshold > 0 ? Model.Threshold : 3)" min="1" class="input-field" required>
+                    <small>The number of reactions required for a message to be posted to the starboard.</small>
+                </div>
+            </div>
+
+            <div style="margin-top: 2rem;">
+                <button type="submit" class="btn btn-primary btn-large">Save Starboard Settings</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const guildId = '@guild?.Id';
+
+        document.getElementById('starboardForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const formData = new FormData(e.target);
+                const response = await fetch(`/api/server/${guildId}/starboard`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        ChannelId: formData.get('channelId') || null,
+                        Emoji: formData.get('emoji'),
+                        Threshold: parseInt(formData.get('threshold'))
+                    })
+                });
+                const data = await response.json();
+                if (data.success) {
+                    showNotification('Starboard settings saved successfully!', 'success');
+                } else {
+                    showNotification(data.error || 'Failed to save starboard settings.', 'error');
+                }
+            } catch (err) {
+                showNotification('Network error: ' + err.message, 'error');
+            }
+        });
+    </script>
+}

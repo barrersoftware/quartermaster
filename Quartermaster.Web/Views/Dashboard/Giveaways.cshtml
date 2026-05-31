@@ -1,0 +1,148 @@
+@{
+    var guild = ViewBag.Guild as Quartermaster.Web.Services.DiscordGuild;
+    var active = ViewBag.ActiveGiveaways as List<Quartermaster.Core.Models.Giveaway> ?? new List<Quartermaster.Core.Models.Giveaway>();
+    var ended = ViewBag.EndedGiveaways as List<Quartermaster.Core.Models.Giveaway> ?? new List<Quartermaster.Core.Models.Giveaway>();
+    var channels = ViewBag.Channels as IEnumerable<Quartermaster.Web.Services.DiscordChannel> ?? new List<Quartermaster.Web.Services.DiscordChannel>();
+    ViewData["Title"] = "Giveaways - " + guild?.Name;
+}
+
+<div class="dashboard-container">
+    <div class="container">
+        <div class="breadcrumb">
+            <a asp-action="Index">Dashboard</a> /
+            <a href="/dashboard/server/@guild?.Id">@guild?.Name</a> /
+            <span>Giveaways</span>
+        </div>
+
+        <h1>🎁 Giveaways Manager</h1>
+        <p>Monitor ongoing giveaways or view completed drafts.</p>
+
+        <div class="settings-section">
+            <h2>Active Giveaways</h2>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Prize</th>
+                        <th>Channel</th>
+                        <th>Winner Count</th>
+                        <th>Ends At</th>
+                        <th>Actions</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!active.Any())
+                    {
+                        <tr>
+                            <td colspan="5" class="muted" style="text-align: center; padding: 2rem;">
+                                No active giveaways found. Start one on Discord using <code>/giveaway start</code>!
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var g in active)
+                        {
+                            <tr>
+                                <td><strong style="color: var(--primary-color);">@g.Prize</strong></td>
+                                <td>#@(channels.FirstOrDefault(c => c.Id == g.ChannelId)?.Name ?? g.ChannelId)</td>
+                                <td>
+                                    <span class="badge badge-info">@g.WinnerCount @(g.WinnerCount == 1 ? "Winner" : "Winners")</span>
+                                </td>
+                                <td>
+                                    <span class="muted">@DateTimeOffset.FromUnixTimeSeconds(g.EndTime).LocalDateTime.ToString("g")</span>
+                                </td>
+                                <td>
+                                    <button type="button" class="btn btn-small btn-danger" onclick="endGiveaway('@g.MessageId')">End Early</button>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+
+        <div class="settings-section" style="margin-top: 2rem;">
+            <h2>Ended Giveaways</h2>
+            <table class="table">
+                <thead>
+                    <tr>
+                        <th>Prize</th>
+                        <th>Channel</th>
+                        <th>Winners</th>
+                        <th>Date Completed</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @if (!ended.Any())
+                    {
+                        <tr>
+                            <td colspan="4" class="muted" style="text-align: center; padding: 2rem;">
+                                No historical giveaway data found.
+                            </td>
+                        </tr>
+                    }
+                    else
+                    {
+                        foreach (var g in ended)
+                        {
+                            <tr>
+                                <td><strong>@g.Prize</strong></td>
+                                <td>#@(channels.FirstOrDefault(c => c.Id == g.ChannelId)?.Name ?? g.ChannelId)</td>
+                                <td>
+                                    @if (!string.IsNullOrEmpty(g.Winners))
+                                    {
+                                        var winnersList = new List<string>();
+                                        try
+                                        {
+                                            winnersList = System.Text.Json.JsonSerializer.Deserialize<List<string>>(g.Winners) ?? new List<string>();
+                                        }
+                                        catch
+                                        {
+                                            winnersList = new List<string> { g.Winners };
+                                        }
+                                        <code style="background-color: var(--bg-tertiary); padding: 0.25rem 0.5rem; border-radius: 4px;">
+                                            @string.Join(", ", winnersList)
+                                        </code>
+                                    }
+                                    else
+                                    {
+                                        <span class="muted">No winners</span>
+                                    }
+                                </td>
+                                <td>
+                                    <span class="muted">@DateTimeOffset.FromUnixTimeSeconds(g.EndTime).LocalDateTime.ToString("g")</span>
+                                </td>
+                            </tr>
+                        }
+                    }
+                </tbody>
+            </table>
+        </div>
+    </div>
+</div>
+
+@section Scripts {
+    <script>
+        const guildId = '@guild?.Id';
+
+        async function endGiveaway(msgId) {
+            if (!confirm('Are you sure you want to end this giveaway early and draw winners?')) return;
+            try {
+                const response = await fetch(`/api/server/${guildId}/giveaways/${msgId}/end`, {
+                    method: 'POST'
+                });
+                const data = await response.json();
+                if (data.success) {
+                    showNotification('Giveaway marked to end early! The bot will draw winners shortly.', 'success');
+                    setTimeout(() => {
+                        location.reload();
+                    }, 1500);
+                } else {
+                    showNotification(data.error || 'Failed to end giveaway.', 'error');
+                }
+            } catch (err) {
+                showNotification('Network error: ' + err.message, 'error');
+            }
+        }
+    </script>
+}
