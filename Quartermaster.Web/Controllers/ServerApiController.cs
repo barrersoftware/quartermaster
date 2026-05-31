@@ -52,6 +52,10 @@ public class ServerApiController : ControllerBase
             if (model.Enabled.HasValue) settings.LevelingEnabled = model.Enabled.Value ? 1 : 0;
             if (model.LevelUpMessage != null) settings.LevelUpMessage = model.LevelUpMessage;
             if (model.UpdateChannel) settings.LevelUpChannel = model.LevelUpChannel;
+
+            if (model.VoiceEnabled.HasValue) settings.VoiceLevelingEnabled = model.VoiceEnabled.Value ? 1 : 0;
+            if (model.VoiceLevelUpMessage != null) settings.VoiceLevelUpMessage = model.VoiceLevelUpMessage;
+            if (model.UpdateVoiceChannel) settings.VoiceLevelUpChannel = model.VoiceLevelUpChannel;
             
             await SaveSettings(guildId, settings);
             return Ok(new { success = true });
@@ -367,6 +371,15 @@ public class ServerApiController : ControllerBase
         public string? LevelUpChannel { get; set; }
         [JsonPropertyName("updateChannel")]
         public bool UpdateChannel { get; set; } = false;
+
+        [JsonPropertyName("voiceEnabled")]
+        public bool? VoiceEnabled { get; set; }
+        [JsonPropertyName("voiceLevelUpMessage")]
+        public string? VoiceLevelUpMessage { get; set; }
+        [JsonPropertyName("voiceLevelUpChannel")]
+        public string? VoiceLevelUpChannel { get; set; }
+        [JsonPropertyName("updateVoiceChannel")]
+        public bool UpdateVoiceChannel { get; set; } = false;
     }
 
     public class RoleRewardRequest

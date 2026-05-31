@@ -25,16 +25,34 @@ if ($LASTEXITCODE -ne 0) {
 }
 
 # Start the Bot and Web Host
-Write-Host "Starting Bot and Web Dashboard..." -ForegroundColor Green
+try {
+    Write-Host "Starting Bot and Web Dashboard..." -ForegroundColor Green
 
-# Use Start-Process with Hidden window for a clean background run
-$bot = Start-Process dotnet -ArgumentList "run --project Quartermaster.Bot --configuration Release" -PassThru -WindowStyle Hidden
-$web = Start-Process dotnet -ArgumentList "run --project Quartermaster.Web --configuration Release" -PassThru -WindowStyle Hidden
+    # Use Start-Process with Hidden window for a clean background run
+    $bot = Start-Process dotnet -ArgumentList "run --project Quartermaster.Bot --configuration Release" -PassThru -WindowStyle Hidden
+    $web = Start-Process dotnet -ArgumentList "run --project Quartermaster.Web --configuration Release" -PassThru -WindowStyle Hidden
 
-Write-Host "Processes started."
-Write-Host "Bot PID: $($bot.Id)"
-Write-Host "Web PID: $($web.Id)"
-Write-Host "Press Ctrl+C to stop (manual cleanup might be required for spawned processes)."
+    Write-Host "Processes started."
+    Write-Host "Bot PID: $($bot.Id)"
+    Write-Host "Web PID: $($web.Id)"
+    Write-Host "Press Ctrl+C to stop both services gracefully."
 
-# Wait for processes
-Wait-Process -Id $bot.Id, $web.Id
+    # Wait for processes
+    Wait-Process -Id $bot.Id, $web.Id
+}
+finally {
+    Write-Host "`nStopping Quartermaster processes..." -ForegroundColor Yellow
+    if ($bot) {
+        Write-Host "Stopping Bot (PID: $($bot.Id))..."
+        Stop-Process -Id $bot.Id -Force -ErrorAction SilentlyContinue
+    }
+    if ($web) {
+        Write-Host "Stopping Web (PID: $($web.Id))..."
+        Stop-Process -Id $web.Id -Force -ErrorAction SilentlyContinue
+    }
+    # Thorough cleanup of named processes to avoid any orphans
+    Get-Process Quartermaster.Bot -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process Quartermaster.Web -ErrorAction SilentlyContinue | Stop-Process -Force
+    Get-Process dotnet -ErrorAction SilentlyContinue | Where-Object { $_.CommandLine -like "*Quartermaster.*" } | Stop-Process -Force
+    Write-Host "Quartermaster stopped successfully." -ForegroundColor Green
+}

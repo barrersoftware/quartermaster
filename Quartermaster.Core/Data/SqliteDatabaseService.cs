@@ -170,9 +170,9 @@ public class SqliteDatabaseService : IDatabaseService
         using var db = GetConnection();
         await db.ExecuteAsync(@"
             INSERT INTO guild_settings 
-            (guild_id, welcome_channel, leave_channel, log_channel, mute_role, rank_card_color, auto_role, mod_roles, rank_background, welcome_background, welcome_message, leave_message, level_up_channel, leveling_enabled, level_up_message)
+            (guild_id, welcome_channel, leave_channel, log_channel, mute_role, rank_card_color, auto_role, mod_roles, rank_background, welcome_background, welcome_message, leave_message, level_up_channel, leveling_enabled, level_up_message, voice_leveling_enabled, voice_level_up_channel, voice_level_up_message)
             VALUES 
-            (@GuildId, @WelcomeChannel, @LeaveChannel, @LogChannel, @MuteRole, @RankCardColor, @AutoRole, @ModRoles, @RankBackground, @WelcomeBackground, @WelcomeMessage, @LeaveMessage, @LevelUpChannel, @LevelingEnabled, @LevelUpMessage)
+            (@GuildId, @WelcomeChannel, @LeaveChannel, @LogChannel, @MuteRole, @RankCardColor, @AutoRole, @ModRoles, @RankBackground, @WelcomeBackground, @WelcomeMessage, @LeaveMessage, @LevelUpChannel, @LevelingEnabled, @LevelUpMessage, @VoiceLevelingEnabled, @VoiceLevelUpChannel, @VoiceLevelUpMessage)
             ON CONFLICT(guild_id) DO UPDATE SET
                 welcome_channel = @WelcomeChannel,
                 leave_channel = @LeaveChannel,
@@ -187,7 +187,10 @@ public class SqliteDatabaseService : IDatabaseService
                 leave_message = @LeaveMessage,
                 level_up_channel = @LevelUpChannel,
                 leveling_enabled = @LevelingEnabled,
-                level_up_message = @LevelUpMessage",
+                level_up_message = @LevelUpMessage,
+                voice_leveling_enabled = @VoiceLevelingEnabled,
+                voice_level_up_channel = @VoiceLevelUpChannel,
+                voice_level_up_message = @VoiceLevelUpMessage",
             s);
     }
 
@@ -613,7 +616,10 @@ public class SqliteDatabaseService : IDatabaseService
                 leave_message TEXT,
                 level_up_channel TEXT,
                 leveling_enabled INTEGER DEFAULT 1,
-                level_up_message TEXT
+                level_up_message TEXT,
+                voice_leveling_enabled INTEGER DEFAULT 1,
+                voice_level_up_channel TEXT,
+                voice_level_up_message TEXT
             );
 
             CREATE TABLE IF NOT EXISTS raid_settings (
@@ -787,5 +793,8 @@ public class SqliteDatabaseService : IDatabaseService
         try { await db.ExecuteAsync("ALTER TABLE guild_settings ADD COLUMN leave_message TEXT"); } catch { }
         try { await db.ExecuteAsync("ALTER TABLE guild_settings ADD COLUMN rank_background TEXT"); } catch { }
         try { await db.ExecuteAsync("ALTER TABLE guild_settings ADD COLUMN welcome_background TEXT"); } catch { }
+        try { await db.ExecuteAsync("ALTER TABLE guild_settings ADD COLUMN voice_leveling_enabled INTEGER DEFAULT 1"); } catch { }
+        try { await db.ExecuteAsync("ALTER TABLE guild_settings ADD COLUMN voice_level_up_channel TEXT"); } catch { }
+        try { await db.ExecuteAsync("ALTER TABLE guild_settings ADD COLUMN voice_level_up_message TEXT"); } catch { }
     }
 }

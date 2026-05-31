@@ -25,7 +25,7 @@ public class VoiceXpService
         foreach (var guild in _client.Guilds)
         {
             var settings = await _db.GetGuildSettingsOrDefaultAsync(guild.Id.ToString());
-            if (settings.LevelingEnabled != 1) continue;
+            if (settings.VoiceLevelingEnabled != 1) continue;
 
             foreach (var user in guild.Users)
             {
@@ -39,14 +39,16 @@ public class VoiceXpService
                 
                 if (result.LeveledUp)
                 {
-                    if (string.Equals(settings.LevelUpChannel, "disabled", StringComparison.OrdinalIgnoreCase))
+                    var voiceChannelSetting = string.IsNullOrWhiteSpace(settings.VoiceLevelUpChannel) ? settings.LevelUpChannel : settings.VoiceLevelUpChannel;
+
+                    if (string.Equals(voiceChannelSetting, "disabled", StringComparison.OrdinalIgnoreCase))
                     {
                         continue;
                     }
 
                     ITextChannel? channel = null;
-                    if (!string.IsNullOrWhiteSpace(settings.LevelUpChannel) &&
-                        ulong.TryParse(settings.LevelUpChannel, out var channelId))
+                    if (!string.IsNullOrWhiteSpace(voiceChannelSetting) &&
+                        ulong.TryParse(voiceChannelSetting, out var channelId))
                     {
                         channel = guild.GetTextChannel(channelId);
                     }
@@ -54,9 +56,11 @@ public class VoiceXpService
 
                     if (channel != null)
                     {
-                        var levelUpMessage = string.IsNullOrWhiteSpace(settings.LevelUpMessage)
-                            ? "🎙️ **Voice Active:** Congratulations {user}, you just advanced to level {level}!"
-                            : settings.LevelUpMessage;
+                        var levelUpMessage = string.IsNullOrWhiteSpace(settings.VoiceLevelUpMessage)
+                            ? (string.IsNullOrWhiteSpace(settings.LevelUpMessage)
+                                ? "🎙️ **Voice Active:** Congratulations {user}, you just advanced to level {level}!"
+                                : settings.LevelUpMessage)
+                            : settings.VoiceLevelUpMessage;
 
                         await channel.SendMessageAsync(levelUpMessage
                             .Replace("{user}", user.Mention, StringComparison.OrdinalIgnoreCase)

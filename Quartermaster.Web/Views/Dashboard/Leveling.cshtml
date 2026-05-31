@@ -18,6 +18,45 @@
         <h1>Leveling Settings</h1>
 
         <div class="settings-section">
+            <h2>🎙️ Voice Leveling Settings</h2>
+            <form id="voiceLevelingForm">
+                <div class="form-group">
+                    <label class="toggle-label">
+                        <input type="checkbox" name="voiceEnabled" @(Model.VoiceLevelingEnabled == 1 ? "checked" : "")>
+                        <span class="toggle-slider"></span>
+                        Enable Voice XP System
+                    </label>
+                </div>
+
+                <div class="form-group">
+                    <label>Voice Level Up Message</label>
+                    <input type="text" name="voiceLevelUpMessage" value="@(Model.VoiceLevelUpMessage ?? "🎙️ **Voice Active:** Congratulations {user}, you just advanced to level {level}!")" class="input-field">
+                    <small>Use {user} for mention and {level} for the new level.</small>
+                </div>
+
+                <button type="submit" class="btn btn-primary">Save Voice Settings</button>
+            </form>
+        </div>
+
+        <div class="settings-section">
+            <h2>🎙️ Voice Level Up Announcements</h2>
+            <form id="voiceAnnouncementForm">
+                <div class="form-group">
+                    <label>Announcement Channel</label>
+                    <select name="VoiceLevelUpChannel" class="input-select">
+                        <option value="" selected="@(string.IsNullOrEmpty(Model.VoiceLevelUpChannel) ? "selected" : null)">Follow text leveling channel setting</option>
+                        <option value="disabled" selected="@(Model.VoiceLevelUpChannel == "disabled" ? "selected" : null)">🚫 Disabled (No Announcement)</option>
+                        @foreach (var channel in channels)
+                        {
+                            <option value="@channel.Id" selected="@(Model.VoiceLevelUpChannel == channel.Id ? "selected" : null)">#@channel.Name</option>
+                        }
+                    </select>
+                </div>
+                <button type="submit" class="btn btn-primary">Save Voice Announcement Settings</button>
+            </form>
+        </div>
+
+        <div class="settings-section">
             <h2>General Settings</h2>
             <form id="levelingForm">
                 <div class="form-group">
@@ -145,6 +184,23 @@
             } catch (err) { alert('Network error: ' + err.message); }
         });
 
+        document.getElementById('voiceLevelingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const formData = new FormData(e.target);
+                const response = await fetch(`/api/server/${guildId}/settings/leveling`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        voiceEnabled: formData.get('voiceEnabled') === 'on',
+                        voiceLevelUpMessage: formData.get('voiceLevelUpMessage')
+                    })
+                });
+                const data = await response.json();
+                alert(data.success ? 'Voice leveling settings saved!' : 'Error saving settings');
+            } catch (err) { alert('Network error: ' + err.message); }
+        });
+
         document.getElementById('announcementForm').addEventListener('submit', async (e) => {
             e.preventDefault();
             try {
@@ -159,6 +215,23 @@
                 });
                 const data = await response.json();
                 alert(data.success ? 'Announcement settings saved!' : 'Error saving settings');
+            } catch (err) { alert('Network error: ' + err.message); }
+        });
+
+        document.getElementById('voiceAnnouncementForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            try {
+                const formData = new FormData(e.target);
+                const response = await fetch(`/api/server/${guildId}/settings/leveling`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({
+                        updateVoiceChannel: true,
+                        voiceLevelUpChannel: formData.get('VoiceLevelUpChannel') || ""
+                    })
+                });
+                const data = await response.json();
+                alert(data.success ? 'Voice announcement settings saved!' : 'Error saving settings');
             } catch (err) { alert('Network error: ' + err.message); }
         });
 

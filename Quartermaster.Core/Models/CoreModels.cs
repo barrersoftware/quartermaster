@@ -48,6 +48,9 @@ public class GuildSetting
     public string? LeaveMessage { get; set; }
     public int LevelingEnabled { get; set; } = 1;
     public string? LevelUpMessage { get; set; }
+    public int VoiceLevelingEnabled { get; set; } = 1;
+    public string? VoiceLevelUpChannel { get; set; }
+    public string? VoiceLevelUpMessage { get; set; }
 }
 
 public class TempBan
