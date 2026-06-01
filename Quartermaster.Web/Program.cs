@@ -46,6 +46,12 @@ builder.Services.AddScoped<Quartermaster.Web.Services.DiscordApiService>();
 
 // Data Services
 var dbPath = builder.Configuration.GetValue<string>("Bot:DatabasePath") ?? "bot.db";
+if (!Path.IsPathRooted(dbPath))
+{
+    dbPath = Path.GetFullPath(Path.Combine(Path.GetDirectoryName(configPath) ?? AppContext.BaseDirectory, dbPath));
+}
+builder.Configuration["Bot:DatabasePath"] = dbPath;
+
 var dbService = new SqliteDatabaseService(dbPath);
 await dbService.InitializeDatabaseAsync();
 builder.Services.AddSingleton<IDatabaseService>(dbService);
