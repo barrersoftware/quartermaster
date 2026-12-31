@@ -61,6 +61,39 @@ public class ModerationModule : InteractionModuleBase<SocketInteractionContext>
         }
     }
 
+    [SlashCommand("prune", "Delete a specified number of recent messages")]
+    [RequireUserPermission(GuildPermission.ManageMessages)]
+    [RequireBotPermission(ChannelPermission.ManageMessages)]
+    public async Task PruneAsync(int amount)
+    {
+        if (amount <= 0 || amount > 100)
+        {
+            await RespondAsync("Please specify an amount between 1 and 100.", ephemeral: true);
+            return;
+        }
+
+        if (Context.Channel is not ITextChannel textChannel)
+        {
+            await RespondAsync("This command can only be used in text channels.", ephemeral: true);
+            return;
+        }
+
+        var messages = await Context.Channel.GetMessagesAsync(amount).FlattenAsync();
+        var filtered = messages
+            .Where(x => (DateTimeOffset.UtcNow - x.Timestamp).TotalDays < 14)
+            .ToList();
+
+        if (filtered.Count == 0)
+        {
+            await RespondAsync("No messages younger than 14 days found to delete.", ephemeral: true);
+            return;
+        }
+
+        await textChannel.DeleteMessagesAsync(filtered);
+        await _db.AddAuditLogAsync(Context.Guild.Id.ToString(), "MOD_PRUNE", Context.User.Id.ToString(), $"Deleted {filtered.Count} message(s) in #{textChannel.Name}");
+        await RespondAsync($"🧹 Cleared **{filtered.Count}** message(s).", ephemeral: true);
+    }
+
     [SlashCommand("kick", "Remove a member from the server")]
     [RequireUserPermission(GuildPermission.KickMembers)]
     [RequireBotPermission(GuildPermission.KickMembers)]
@@ -77,7 +110,7 @@ public class ModerationModule : InteractionModuleBase<SocketInteractionContext>
     public async Task BanAsync(IGuildUser user, string? reason = null)
     {
         var messageReason = reason ?? "No reason provided";
-        await user.SendMessageAsync($"You have been banned from **{Context.Guild.Name}**. Reason: {messageReason}").ContinueWith(_ => Task.CompletedTask);
+        try { await user.SendMessageAsync($"You have been banned from **{Context.Guild.Name}**. Reason: {messageReason}"); } catch { }
         await user.Guild.AddBanAsync(user, 0, messageReason);
         await _db.AddAuditLogAsync(Context.Guild.Id.ToString(), "MOD_BAN", user.Id.ToString(), messageReason);
         await RespondAsync($"🔨 {user.Username} has been banned. Reason: {messageReason}", ephemeral: true);
@@ -89,9 +122,10 @@ public class ModerationModule : InteractionModuleBase<SocketInteractionContext>
     public async Task MuteAsync(IGuildUser user, string? reason = null)
     {
         var settings = await _db.GetGuildSettingsOrDefaultAsync(Context.Guild.Id.ToString());
-        if (string.IsNullOrWhiteSpace(settings.MuteRole) || !ulong.TryParse(settings.MuteRole, out var muteRoleId))
+        var rawRole = settings.MuteRole?.Trim().Trim('\'');
+        if (string.IsNullOrWhiteSpace(rawRole) || !ulong.TryParse(rawRole, out var muteRoleId))
         {
-            await RespondAsync("Mute role is not configured for this server.", ephemeral: true);
+            await RespondAsync("Mute role is not configured for this server. Set it up in the dashboard.", ephemeral: true);
             return;
         }
 
@@ -105,7 +139,7 @@ public class ModerationModule : InteractionModuleBase<SocketInteractionContext>
         await user.AddRoleAsync(muteRole);
         var messageReason = reason ?? "No reason provided";
         await _db.AddAuditLogAsync(Context.Guild.Id.ToString(), "MOD_MUTE", user.Id.ToString(), messageReason);
-        await RespondAsync($"🔇 {user.Mention} has been muted with {muteRole.Mention}.", ephemeral: true);
+        await RespondAsync($"🔇 {user.Mention} has been muted with {muteRole.Mention}. Reason: {messageReason}", ephemeral: true);
     }
 
     [SlashCommand("unmute", "Remove the configured mute role from a member")]
@@ -114,7 +148,8 @@ public class ModerationModule : InteractionModuleBase<SocketInteractionContext>
     public async Task UnmuteAsync(IGuildUser user)
     {
         var settings = await _db.GetGuildSettingsOrDefaultAsync(Context.Guild.Id.ToString());
-        if (string.IsNullOrWhiteSpace(settings.MuteRole) || !ulong.TryParse(settings.MuteRole, out var muteRoleId))
+        var rawRole = settings.MuteRole?.Trim().Trim('\'');
+        if (string.IsNullOrWhiteSpace(rawRole) || !ulong.TryParse(rawRole, out var muteRoleId))
         {
             await RespondAsync("Mute role is not configured for this server.", ephemeral: true);
             return;
@@ -145,7 +180,7 @@ public class ModerationModule : InteractionModuleBase<SocketInteractionContext>
 
         var messageReason = reason ?? "No reason provided";
         var expiresAt = DateTimeOffset.UtcNow.AddHours(durationHours);
-        
+
         await user.Guild.AddBanAsync(user, 0, $"{messageReason} | Tempban for {durationHours} hour(s)");
         await _db.AddTempBanAsync(Context.Guild.Id.ToString(), user.Id.ToString(), expiresAt.ToUnixTimeSeconds());
         await _db.AddAuditLogAsync(Context.Guild.Id.ToString(), "MOD_TEMPBAN", user.Id.ToString(), $"{messageReason} | Expires {expiresAt:O}");
@@ -184,5 +219,38 @@ public class ModerationModule : InteractionModuleBase<SocketInteractionContext>
         await _db.ClearWarningsAsync(Context.Guild.Id.ToString(), user.Id.ToString());
         await _db.AddAuditLogAsync(Context.Guild.Id.ToString(), "MOD_CLEARWARNINGS", user.Id.ToString(), "All warnings cleared");
         await RespondAsync($"✅ Cleared all warnings for {user.Mention}.", ephemeral: true);
+    }
+
+    [SlashCommand("add-gold", "Give gold to a user (Admin only)")]
+    [RequireUserPermission(GuildPermission.Administrator)]
+    public async Task AddGoldAsync(IGuildUser user, int amount)
+    {
+        var userData = await _db.GetUserAsync(user.Id.ToString(), Context.Guild.Id.ToString())
+                       ?? new User { UserId = user.Id.ToString(), GuildId = Context.Guild.Id.ToString() };
+
+        userData.Gold += amount;
+        await _db.UpdateUserAsync(userData);
+        await _db.AddAuditLogAsync(Context.Guild.Id.ToString(), "ADMIN_ADD_GOLD", user.Id.ToString(), $"Amount: {amount}");
+        await RespondAsync($"💰 Adjusted {user.Mention}'s gold by **{amount:N0}**. New balance: **{userData.Gold:N0}**.", ephemeral: true);
+    }
+
+    [SlashCommand("set-level", "Set a user's level (Admin only)")]
+    [RequireUserPermission(GuildPermission.Administrator)]
+    public async Task SetLevelAsync(IGuildUser user, int level)
+    {
+        if (level < 0)
+        {
+            await RespondAsync("Level must be 0 or higher.", ephemeral: true);
+            return;
+        }
+
+        var userData = await _db.GetUserAsync(user.Id.ToString(), Context.Guild.Id.ToString())
+                       ?? new User { UserId = user.Id.ToString(), GuildId = Context.Guild.Id.ToString() };
+
+        userData.Level = level;
+        userData.Xp = 0;
+        await _db.UpdateUserAsync(userData);
+        await _db.AddAuditLogAsync(Context.Guild.Id.ToString(), "ADMIN_SET_LEVEL", user.Id.ToString(), $"Level: {level}");
+        await RespondAsync($"📈 Set {user.Mention}'s level to **{level}**.", ephemeral: true);
     }
 }

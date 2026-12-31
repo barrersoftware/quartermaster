@@ -113,7 +113,7 @@ builder.Services.AddAuthentication(options =>
             
             items["redirect_uri"] = redirectUri;
             
-            var newUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("https://discord.com/api/oauth2/authorize", items);
+            var newUrl = Microsoft.AspNetCore.WebUtilities.QueryHelpers.AddQueryString("https://discord.com/api/oauth2/authorize", items as IDictionary<string, string?>);
             context.Response.Redirect(newUrl);
         }
         else

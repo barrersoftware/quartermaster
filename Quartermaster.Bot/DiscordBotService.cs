@@ -376,7 +376,8 @@ public class DiscordBotService : BackgroundService
     {
         if (string.IsNullOrWhiteSpace(channelIdOrName)) return null;
         
-        var input = channelIdOrName.Trim();
+        // Strip quotes and whitespace
+        var input = channelIdOrName.Trim().Trim('\'');
         if (ulong.TryParse(input, out var channelId))
         {
             return guild.GetTextChannel(channelId);

@@ -17,3 +17,6 @@
 /appsettings.json
 appsettings.json
 .env
+
+# Runtime logs
+logs/
