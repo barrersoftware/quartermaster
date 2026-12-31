@@ -5,7 +5,20 @@ using Microsoft.AspNetCore.Authentication.Cookies;
 using Microsoft.AspNetCore.HttpOverrides;
 using Quartermaster.Core.Data;
 
-var builder = WebApplication.CreateBuilder(args);
+var contentRoot = Directory.Exists(Path.Combine(Directory.GetCurrentDirectory(), "wwwroot"))
+    ? Directory.GetCurrentDirectory()
+    : (Directory.Exists(Path.Combine(AppContext.BaseDirectory, "wwwroot"))
+        ? AppContext.BaseDirectory
+        : (Directory.Exists(Path.Combine(Directory.GetCurrentDirectory(), "Quartermaster.Web", "wwwroot"))
+            ? Path.Combine(Directory.GetCurrentDirectory(), "Quartermaster.Web")
+            : AppContext.BaseDirectory));
+
+var builder = WebApplication.CreateBuilder(new WebApplicationOptions
+{
+    Args = args,
+    ContentRootPath = contentRoot,
+    WebRootPath = Path.Combine(contentRoot, "wwwroot")
+});
 
 // Add service support
 builder.Host.UseWindowsService(options => options.ServiceName = "QuartermasterWeb");

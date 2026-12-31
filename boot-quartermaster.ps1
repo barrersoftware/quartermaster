@@ -73,7 +73,8 @@ if ($existingWeb) {
     $webProc = Get-Process -Id $existingWeb -ErrorAction SilentlyContinue
 } else {
     Write-BootLog "Starting Quartermaster.Web ($webDll)..."
-    $webProc = Start-Process -FilePath $dotnetPath -ArgumentList "`"$webDll`"" -WorkingDirectory $root -WindowStyle Hidden -RedirectStandardOutput $webOut -RedirectStandardError $webErr -PassThru
+    $webDir = Join-Path $root "Quartermaster.Web"
+    $webProc = Start-Process -FilePath $dotnetPath -ArgumentList "`"$webDll`"" -WorkingDirectory $webDir -WindowStyle Hidden -RedirectStandardOutput $webOut -RedirectStandardError $webErr -PassThru
     Write-BootLog "Quartermaster.Web launched (pid=$($webProc.Id))"
 }
 
